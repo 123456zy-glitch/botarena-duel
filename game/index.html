@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — Sealed-Bid Delivery Duels</title>
+<style>
+  :root{
+    --bg:#0b1020; --bg2:#111936; --panel:#151e3d; --panel2:#1a2650;
+    --ink:#eef2ff; --muted:#a7b3d9; --faint:#7282b3;
+    --line:rgba(148,170,255,.18); --line2:rgba(148,170,255,.32);
+    --a:#22d3ee; --a-dim:rgba(34,211,238,.14);
+    --b:#fbbf24; --b-dim:rgba(251,191,36,.14);
+    --good:#34d399; --bad:#fb7185; --violet:#a78bfa;
+    --radius:16px; --shadow:0 18px 50px rgba(0,0,0,.45);
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(34,211,238,.16), transparent 60%),
+      radial-gradient(900px 500px at 90% -10%, rgba(251,191,36,.12), transparent 60%),
+      radial-gradient(700px 600px at 50% 115%, rgba(167,139,250,.14), transparent 60%),
+      linear-gradient(180deg,var(--bg),var(--bg2));
+    min-height:100vh;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 18px 60px}
+  header.hero{text-align:center;padding:18px 0 8px}
+  .logo{font-size:15px;letter-spacing:.35em;text-transform:uppercase;color:var(--muted)}
+  h1{font-size:clamp(38px,6vw,64px);margin:6px 0 4px;line-height:1.02;
+     background:linear-gradient(90deg,var(--a),#e0f2fe 45%,var(--b));
+     -webkit-background-clip:text;background-clip:text;color:transparent}
+  .tagline{color:var(--muted);max-width:760px;margin:8px auto 0;font-size:16px;line-height:1.55}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0 4px}
+  .chip{border:1px solid var(--line2);background:rgba(21,30,61,.7);color:var(--muted);
+        border-radius:999px;padding:5px 12px;font-size:12.5px}
+  .chip b{color:var(--ink)}
+  .card{background:linear-gradient(180deg,rgba(26,38,80,.85),rgba(21,30,61,.9));
+        border:1px solid var(--line);border-radius:var(--radius);
+        box-shadow:var(--shadow);padding:20px;margin-top:20px}
+  .card h2{margin:0 0 4px;font-size:21px}
+  .card .sub{color:var(--muted);font-size:13.5px;line-height:1.55;margin:0 0 14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid-main{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;align-items:start}
+  @media(max-width:900px){.grid2,.grid-main{grid-template-columns:1fr}}
+  label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+        color:var(--faint);margin:0 0 6px;font-weight:700}
+  select,input[type=text],textarea{
+    width:100%;background:#0d1531;color:var(--ink);border:1px solid var(--line2);
+    border-radius:10px;padding:10px 12px;font-size:15px;outline:none}
+  select:focus,input:focus,textarea:focus{border-color:var(--a);box-shadow:0 0 0 3px var(--a-dim)}
+  textarea{font-family:var(--mono);font-size:12px;min-height:130px;resize:vertical;line-height:1.5}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .row>*{flex:1}
+  .row .narrow{flex:0 0 auto}
+  button{
+    appearance:none;border:1px solid var(--line2);background:#1d2a5c;color:var(--ink);
+    border-radius:10px;padding:10px 16px;font-size:14.5px;font-weight:650;cursor:pointer;
+    transition:transform .08s ease,background .15s ease,border-color .15s ease}
+  button:hover{background:#26377a;border-color:var(--a)}
+  button:active{transform:translateY(1px)}
+  button.primary{background:linear-gradient(90deg,#0891b2,#2563eb);border-color:transparent}
+  button.primary:hover{background:linear-gradient(90deg,#06b6d4,#3b82f6)}
+  button.gold{background:linear-gradient(90deg,#b45309,#d97706);border-color:transparent}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .botpick{border:1px solid var(--line);border-radius:14px;padding:14px;background:rgba(13,21,49,.55)}
+  .botpick.side-a{border-top:3px solid var(--a)}
+  .botpick.side-b{border-top:3px solid var(--b)}
+  .botpick .who{font-weight:800;font-size:15px;margin-bottom:10px}
+  .side-a .who{color:var(--a)} .side-b .who{color:var(--b)}
+  .botdesc{color:var(--muted);font-size:13px;line-height:1.5;min-height:40px;margin-top:10px}
+  .scoreboard{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch;margin-top:16px}
+  .score{border-radius:14px;padding:14px 16px;border:1px solid var(--line);background:rgba(13,21,49,.6)}
+  .score.a{border-left:4px solid var(--a)} .score.b{border-right:4px solid var(--b);text-align:right}
+  .score .name{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.04em}
+  .score .pts{font-size:40px;font-weight:850;line-height:1.1;font-variant-numeric:tabular-nums}
+  .score.a .pts{color:var(--a)} .score.b .pts{color:var(--b)}
+  .score .meta{font-size:12.5px;color:var(--muted);line-height:1.6;font-variant-numeric:tabular-nums}
+  .vs{align-self:center;font-weight:850;color:var(--faint);letter-spacing:.15em}
+  .capbar{height:8px;border-radius:99px;background:rgba(148,170,255,.15);overflow:hidden;margin-top:8px}
+  .capbar i{display:block;height:100%;border-radius:99px;transition:width .35s ease}
+  .score.a .capbar i{background:var(--a)} .score.b .capbar i{background:var(--b)}
+  .hashline{margin-top:14px;font-family:var(--mono);font-size:12.5px;color:var(--muted);
+            word-break:break-all;line-height:1.7}
+  .hashline b{color:var(--ink)}
+  .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+  .pill.ok{background:rgba(52,211,153,.16);color:var(--good);border:1px solid rgba(52,211,153,.4)}
+  .pill.warn{background:rgba(251,113,133,.14);color:var(--bad);border:1px solid rgba(251,113,133,.4)}
+  .board{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  @media(max-width:640px){.board{grid-template-columns:repeat(5,1fr)}}
+  @media(max-width:440px){.board{grid-template-columns:repeat(3,1fr)}}
+  .order{border:1px solid var(--line);border-radius:12px;padding:9px 10px;background:rgba(13,21,49,.55);
+         font-variant-numeric:tabular-nums;transition:border-color .2s,background .2s,transform .2s}
+  .order .oid{font-size:11px;color:var(--faint);font-weight:750;letter-spacing:.06em}
+  .order .pay{font-size:19px;font-weight:820;line-height:1.2}
+  .order .pay small{font-size:11px;color:var(--muted);font-weight:600}
+  .order .cap{font-size:12px;color:var(--muted)}
+  .pips{letter-spacing:2px;font-size:11px}
+  .order.pending{opacity:.82}
+  .order.won-a{background:var(--a-dim);border-color:rgba(34,211,238,.55)}
+  .order.won-b{background:var(--b-dim);border-color:rgba(251,191,36,.55)}
+  .order.unassigned{opacity:.42}
+  .order.current{outline:2px solid var(--violet);outline-offset:1px;transform:translateY(-2px)}
+  .order .winner{font-size:11px;font-weight:800;margin-top:3px;min-height:14px}
+  .won-a .winner{color:var(--a)} .won-b .winner{color:var(--b)}
+  .replay-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+  .replay-controls input[type=range]{flex:1;min-width:140px;accent-color:var(--violet)}
+  .step-label{font-family:var(--mono);font-size:13px;color:var(--muted);min-width:118px;text-align:center}
+  .round-detail{border:1px dashed var(--line2);border-radius:12px;padding:14px;margin-top:14px;
+                background:rgba(13,21,49,.5);line-height:1.65;font-size:14.5px;min-height:96px}
+  .round-detail .big{font-size:17px;font-weight:780}
+  .bid-a{color:var(--a);font-weight:800}.bid-b{color:var(--b);font-weight:800}
+  table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--faint);font-size:11.5px;letter-spacing:.07em;text-transform:uppercase}
+  tr:last-child td{border-bottom:none}
+  .rank1 td{background:rgba(251,191,36,.08);font-weight:700}
+  .pos{color:var(--good)} .neg{color:var(--bad)}
+  .loglist{max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+  .loglist table{font-size:13px}
+  .loglist tbody tr{cursor:pointer}
+  .loglist tbody tr:hover td{background:rgba(148,170,255,.07)}
+  .loglist tbody tr.active td{background:rgba(167,139,250,.16)}
+  .msg{margin-top:12px;font-size:14px;line-height:1.6;display:none;border-radius:10px;padding:11px 14px}
+  .msg.show{display:block}
+  .msg.ok{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.4)}
+  .msg.err{background:rgba(251,113,133,.12);border:1px solid rgba(251,113,133,.45)}
+  .rules{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media(max-width:820px){.rules{grid-template-columns:1fr}}
+  .rule{border:1px solid var(--line);border-radius:12px;padding:14px;background:rgba(13,21,49,.5)}
+  .rule h3{margin:0 0 6px;font-size:15px}
+  .rule p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.6}
+  footer{color:var(--faint);text-align:center;font-size:13px;margin-top:34px;line-height:1.7}
+  .mono{font-family:var(--mono)}
+  .hidden-file{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="logo">Sealed-Bid Delivery Duels</div>
+    <h1>🤖 BotArena</h1>
+    <p class="tagline">Two bot strategies secretly bid on the same <b>30 delivery orders</b>.
+      Highest bid wins the order, pays its bid, and banks the payout — if its fleet still has room.
+      Every match is fully deterministic: same seed, same orders, same bids, same result. Every time.</p>
+    <div class="chips">
+      <span class="chip"><b>30</b> orders</span>
+      <span class="chip">capacity <b>1–5</b> each</span>
+      <span class="chip">pays <b>8–28</b> pts</span>
+      <span class="chip">fleet capacity <b>40</b> per bot</span>
+      <span class="chip"><b>6</b> built-in bots × <b>2</b> versions</span>
+      <span class="chip">zero network · one file</span>
+    </div>
+  </header>
+
+  <!-- ============ MATCH SETUP ============ -->
+  <section class="card" id="match-card">
+    <h2>⚔️ Match setup</h2>
+    <p class="sub">Pick two strategies (and versions), choose a seed, and run. Bids are sealed: neither bot
+      sees the other's bid for the current order — the Adaptive bot only learns from past rounds.</p>
+    <div class="grid2">
+      <div class="botpick side-a">
+        <div class="who">● BOT A</div>
+        <label for="botA">Strategy</label>
+        <select id="botA"></select>
+        <div style="height:10px"></div>
+        <label for="verA">Version</label>
+        <select id="verA"><option value="v1">v1 — original tuning</option>
+          <option value="v2" selected>v2 — retuned</option></select>
+        <div class="botdesc" id="descA"></div>
+      </div>
+      <div class="botpick side-b">
+        <div class="who">● BOT B</div>
+        <label for="botB">Strategy</label>
+        <select id="botB"></select>
+        <div style="height:10px"></div>
+        <label for="verB">Version</label>
+        <select id="verB"><option value="v1">v1 — original tuning</option>
+          <option value="v2" selected>v2 — retuned</option></select>
+        <div class="botdesc" id="descB"></div>
+      </div>
+    </div>
+    <div style="height:14px"></div>
+    <div class="row">
+      <div>
+        <label for="seed">Match seed (drives all 30 orders + tie-breaks)</label>
+        <input type="text" id="seed" value="botarena-001" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="narrow"><button id="newSeed" title="Derive the next seed from the current one">↻ Next seed</button></div>
+      <div class="narrow"><button id="runMatch" class="primary">▶ Run match</button></div>
+      <div class="narrow"><button id="swap" title="Swap sides">⇄ Swap</button></div>
+    </div>
+
+    <div class="scoreboard">
+      <div class="score a">
+        <div class="name" id="nameA">—</div>
+        <div class="pts" id="ptsA">0</div>
+        <div class="meta" id="metaA">net points</div>
+        <div class="capbar"><i id="capA" style="width:0%"></i></div>
+      </div>
+      <div class="vs">VS</div>
+      <div class="score b">
+        <div class="name" id="nameB">—</div>
+        <div class="pts" id="ptsB">0</div>
+        <div class="meta" id="metaB">net points</div>
+        <div class="capbar"><i id="capB" style="width:0%"></i></div>
+      </div>
+    </div>
+    <div class="hashline" id="hashLine">Run a match to see its seed + log hash.</div>
+  </section>
+
+  <!-- ============ BOARD + REPLAY ============ -->
+  <div class="grid-main">
+    <section class="card">
+      <h2>📦 The 30 orders</h2>
+      <p class="sub">Generated deterministically from the seed. Cyan = won by A, amber = won by B,
+        faded = nobody took it. Step through the replay to watch them fall.</p>
+      <div class="board" id="board"></div>
+      <div class="replay-controls">
+        <button id="rStart" title="Back to start">⏮</button>
+        <button id="rPrev" title="Previous round">◀ Prev</button>
+        <button id="rPlay" class="primary" title="Play / pause replay">▶ Play</button>
+        <button id="rNext" title="Next round">Next ▶</button>
+        <button id="rEnd" title="Jump to final">⏭</button>
+        <input type="range" id="rSlider" min="0" max="30" step="1" value="30" aria-label="Replay step">
+        <span class="step-label" id="stepLabel">round 30 / 30</span>
+      </div>
+      <div class="round-detail" id="roundDetail">—</div>
+    </section>
+
+    <section class="card">
+      <h2>🧾 Round log</h2>
+      <p class="sub">Every sealed bid, revealed. Click a row to jump the replay to that round.
+        Ties are broken by a deterministic coin derived from the seed.</p>
+      <div class="loglist">
+        <table>
+          <thead><tr><th>#</th><th>Order</th><th>Bid A</th><th>Bid B</th><th>Winner</th><th>Score</th></tr></thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+      <div class="hashline" id="verifyLine"></div>
+    </section>
+  </div>
+
+  <!-- ============ LEADERBOARD ============ -->
+  <section class="card">
+    <h2>🏆 Leaderboard — round-robin</h2>
+    <p class="sub">Every bot plays every other bot over several seeds derived from the base seed
+      (sides alternate to cancel tie-break bias). Win = 3 pts, draw = 1 pt. Fully deterministic:
+      re-running with the same base seed reproduces this table exactly.</p>
+    <div class="row">
+      <div>
+        <label for="rrSeed">Base seed</label>
+        <input type="text" id="rrSeed" value="botarena-001" spellcheck="false" autocomplete="off">
+      </div>
+      <div>
+        <label for="rrVersion">Bot versions</label>
+        <select id="rrVersion"><option value="v1">all v1</option>
+          <option value="v2" selected>all v2</option></select>
+      </div>
+      <div>
+        <label for="rrSeeds">Seeds per pairing</label>
+        <select id="rrSeeds"><option value="2">2</option><option value="4" selected>4</option>
+          <option value="6">6</option><option value="10">10</option></select>
+      </div>
+      <div class="narrow"><button id="runRR" class="gold">🏆 Run round-robin</button></div>
+    </div>
+    <div style="height:14px"></div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Bot</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Pts</th>
+          <th>Net scored</th><th>Net diff</th><th>Orders won</th><th>Avg net / match</th></tr></thead>
+        <tbody id="rrBody"><tr><td colspan="10" style="text-align:left;color:var(--muted)">
+          Not run yet — hit “Run round-robin”.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="hashline" id="rrHash"></div>
+  </section>
+
+  <!-- ============ VERSION LAB ============ -->
+  <section class="card">
+    <h2>🧪 Version lab — same seed, two versions</h2>
+    <p class="sub">Did the retune actually help? Both versions face the <b>identical 30 orders</b> from one seed:
+      head-to-head (v1 vs v2), and each against the same reference opponent. The shared order-book hash
+      proves the orders never changed — only the bidding did.</p>
+    <div class="row">
+      <div>
+        <label for="labBot">Strategy under test</label>
+        <select id="labBot"></select>
+      </div>
+      <div>
+        <label for="labRef">Reference opponent</label>
+        <select id="labRef"></select>
+      </div>
+      <div>
+        <label for="labSeed">Seed (same for all three matches)</label>
+        <input type="text" id="labSeed" value="botarena-001" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="narrow"><button id="runLab" class="primary">🧪 Compare v1 vs v2</button></div>
+    </div>
+    <div style="height:14px"></div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Match (same orders)</th><th>Result</th><th>Net A</th><th>Net B</th>
+          <th>Orders A–B</th><th>Log hash</th></tr></thead>
+        <tbody id="labBody"><tr><td colspan="6" style="text-align:left;color:var(--muted)">
+          Not run yet — hit “Compare v1 vs v2”.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="hashline" id="labVerdict"></div>
+  </section>
+
+  <!-- ============ EXPORT / IMPORT ============ -->
+  <section class="card">
+    <h2>💾 Export / import match log (JSON)</h2>
+    <p class="sub">Export the current match as JSON — seed, bots, all 30 orders, every bid, final score and hash.
+      Anyone can import it here and replay it step-by-step. Import re-simulates the match from the seed and
+      rejects logs whose hash or rounds don't match, so a tampered log can't sneak through.</p>
+    <textarea id="ioText" spellcheck="false" placeholder="Exported JSON appears here — or paste a log here and press Import."></textarea>
+    <div style="height:12px"></div>
+    <div class="row">
+      <div class="narrow"><button id="exportBtn" class="primary">⬇ Export current match</button></div>
+      <div class="narrow"><button id="downloadBtn">Save .json file</button></div>
+      <div class="narrow"><button id="copyBtn">Copy</button></div>
+      <div class="narrow"><button id="importBtn" class="gold">⬆ Import &amp; replay</button></div>
+      <div class="narrow"><button id="importFileBtn">Import from file…</button></div>
+      <input type="file" id="importFile" class="hidden-file" accept=".json,application/json">
+    </div>
+    <div class="msg" id="ioMsg"></div>
+  </section>
+
+  <!-- ============ RULES ============ -->
+  <section class="card">
+    <h2>📜 How it works</h2>
+    <div class="rules">
+      <div class="rule"><h3>1 · Sealed bids</h3>
+        <p>Each round reveals one order (capacity 1–5, pays 8–28 pts). Both bots bid in secret,
+        0 = pass. Highest bid wins, pays its own bid, and banks the payout:
+        profit = payout − bid. Bids are capped at payout − 1, so a win always profits at least 1.</p></div>
+      <div class="rule"><h3>2 · Fleet capacity</h3>
+        <p>Each bot has 40 units of fleet capacity for the whole match. Winning an order consumes
+        its capacity; a bot that can't fit an order must pass. With ~90 units of orders on the
+        board, nobody can take everything — selectivity is the game.</p></div>
+      <div class="rule"><h3>3 · Determinism</h3>
+        <p>Orders and tie-break coins come from a seeded PRNG (mulberry32); bots are pure functions
+        of the visible state and history. No clocks, no <span class="mono">Math.random</span> in the core.
+        The seed + log hash fingerprints the entire match.</p></div>
+    </div>
+  </section>
+
+  <footer>BotArena · single-file, offline, no tracking · MIT licensed<br>
+    Same seed in → same match out. That's the whole trick, and it's a good one.</footer>
+</div>
+
+<script>
+"use strict";
+/* === CORE START === */
+/* Pure deterministic game core. No DOM, no clocks, no ambient randomness.
+   The Node test-suite extracts everything between the CORE markers. */
+const BotArenaCore = (() => {
+
+  const TOTAL_ORDERS = 30;
+  const FLEET_CAPACITY = 40;
+  const ZONES = ["North", "East", "South", "West", "Central", "Harbor"];
+
+  /* ---------- hashing & PRNG (deterministic) ---------- */
+
+  // cyrb53-style string hash -> unsigned 32-bit int
+  function hashString(str, seed = 0) {
+    let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0);
+  }
+
+  // 16-hex-char fingerprint of a string (two independent hashes)
+  function fingerprint(str) {
+    const a = hashString(str, 0x9e3779b9);
+    const b = hashString(str, 0x85ebca6b);
+    return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+  }
+
+  // mulberry32 PRNG seeded from any string
+  function makeRng(seedString) {
+    let state = hashString(String(seedString)) || 1;
+    return function next() {
+      state = (state + 0x6D2B79F5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Canonical JSON: object keys sorted recursively, so hashes are stable.
+  function canonical(value) {
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+    const keys = Object.keys(value).sort();
+    return "{" + keys.map(k => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}";
+  }
+
+  /* ---------- order book ---------- */
+
+  // Exactly 30 orders; capacity 1-5; payout 8-28. Pure function of the seed.
+  function generateOrders(seed) {
+    const rng = makeRng("botarena/orders/" + String(seed));
+    const orders = [];
+    for (let i = 0; i < TOTAL_ORDERS; i++) {
+      const capacity = 1 + Math.floor(rng() * 5);        // 1..5
+      const payout = 8 + Math.floor(rng() * 21);         // 8..28
+      const zone = ZONES[Math.floor(rng() * ZONES.length)];
+      orders.push({ id: i + 1, capacity, payout, zone });
+    }
+    return orders;
+  }
+
+  function orderBookHash(seed, orders) {
+    return fingerprint("botarena/orderbook/" + String(seed) + "/" + canonical(orders));
+  }
+
+  /* ---------- bots ----------
+     Each bot is a pure function of the visible context:
+       ctx = { order, roundIndex, totalRounds, remainingCapacity,
+               opponentRemainingCapacity, score, opponentScore,
+               history, futureOrders, fleetCapacity, side }
+     history entries: { round, orderId, bidA, bidB, winner } for past rounds.
+     Bots never see the opponent's current (sealed) bid, and never see the seed.
+     Return: integer bid, 0 = pass.
+  */
+  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+  function finalizeBid(ratio, order, ctx) {
+    if (order.capacity > ctx.remainingCapacity) return 0;      // can't fit it
+    if (!(ratio > 0)) return 0;
+    const bid = Math.round(order.payout * clamp(ratio, 0, 0.82));
+    return clamp(bid, 1, order.payout - 1);                    // a win always profits >= 1
+  }
+
+  const density = o => o.payout / o.capacity;                  // points per capacity unit
+  const roundsLeft = ctx => ctx.totalRounds - ctx.roundIndex; // including current
+
+  const BOT_DEFS = [
+    {
+      id: "greedy", name: "Greedy Golem", emoji: "🤑",
+      blurb: "Bids hard in proportion to value density (payout ÷ capacity) and skips thin orders early. Simple, hungry, effective.",
+      versions: {
+        v1: { aggression: 0.96, threshold: 3.6 },
+        v2: { aggression: 1.05, threshold: 3.3 }
+      },
+      bid(ctx, p) {
+        const d = density(ctx.order);
+        if (d < p.threshold && roundsLeft(ctx) > 6) return 0;
+        let ratio = (0.08 + 0.045 * d) * p.aggression;
+        if (ctx.remainingCapacity <= 10 && ctx.order.capacity >= 4) ratio *= 0.8;
+        return finalizeBid(ratio, ctx.order, ctx);
+      }
+    },
+    {
+      id: "conservative", name: "Margin Guard", emoji: "🛡️",
+      blurb: "Only contests dense orders and bids low, protecting profit margin and fleet capacity for better orders later.",
+      versions: {
+        v1: { aggression: 0.98, threshold: 3.9, cap: 0.48 },
+        v2: { aggression: 1.06, threshold: 3.6, cap: 0.52 }
+      },
+      bid(ctx, p) {
+        const d = density(ctx.order);
+        const late = roundsLeft(ctx) <= 5;
+        if (d < p.threshold && !late) return 0;
+        if (d < 1.8) return 0;
+        let ratio = Math.min(p.cap, (0.07 + 0.035 * d) * p.aggression + (late ? 0.08 : 0));
+        return finalizeBid(ratio, ctx.order, ctx);
+      }
+    },
+    {
+      id: "aggressive", name: "Blitz Baron", emoji: "🔥",
+      blurb: "Bids high from round one to seize volume and starve the opponent of orders, easing off only as its fleet fills.",
+      versions: {
+        v1: { aggression: 1.10, threshold: 3.0, earlyBoost: 0.04 },
+        v2: { aggression: 1.02, threshold: 3.4, earlyBoost: 0.02 }
+      },
+      bid(ctx, p) {
+        const d = density(ctx.order);
+        if (d < p.threshold && roundsLeft(ctx) > 4) return 0;
+        let ratio = (0.12 + 0.045 * d) * p.aggression;
+        if (ctx.roundIndex < 10) ratio += p.earlyBoost;
+        if (ctx.remainingCapacity < 12) ratio *= 0.72;
+        if (ctx.remainingCapacity < 6) ratio *= 0.8;
+        return finalizeBid(ratio, ctx.order, ctx);
+      }
+    },
+    {
+      id: "adaptive", name: "Adaptive Sniper", emoji: "🎯",
+      blurb: "Watches the opponent's revealed bids, predicts their next bid ratio, and bids just enough to beat it — when the order is worth it.",
+      versions: {
+        v1: { margin: 0.045, threshold: 3.6 },
+        v2: { margin: 0.028, threshold: 3.3 }
+      },
+      bid(ctx, p) {
+        const d = density(ctx.order);
+        const late = roundsLeft(ctx) <= 6;
+        if (d < p.threshold && !late) return 0;
+        // Predicted opponent bid ratio from history (their bids / payouts).
+        let sum = 0, n = 0;
+        for (const h of ctx.history) {
+          const oppBid = ctx.side === "A" ? h.bidB : h.bidA;
+          if (oppBid > 0) { sum += oppBid / h.payout; n++; }
+        }
+        const predicted = n ? sum / n : 0.46;
+        const valueCap = 0.10 + 0.045 * d;                     // never overpay for density
+        let ratio = Math.min(valueCap, predicted + p.margin + (d > 6 ? 0.06 : 0));
+        if (late && ctx.remainingCapacity >= 12) ratio += 0.08; // spend spare fleet
+        return finalizeBid(ratio, ctx.order, ctx);
+      }
+    },
+    {
+      id: "balanced", name: "Balanced Broker", emoji: "⚖️",
+      blurb: "Prices each order against the average density still to come and its own remaining capacity — an opportunity-cost bidder.",
+      versions: {
+        v1: { aggression: 0.94, threshold: 3.4 },
+        v2: { aggression: 1.02, threshold: 3.1 }
+      },
+      bid(ctx, p) {
+        const d = density(ctx.order);
+        if (d < p.threshold && roundsLeft(ctx) > 5) return 0;
+        const future = ctx.futureOrders;
+        const avgFuture = future.length
+          ? future.reduce((s, o) => s + density(o), 0) / future.length : d;
+        const scarcity = clamp(ctx.remainingCapacity / ctx.fleetCapacity, 0.15, 1);
+        let ratio = (0.09 + 0.042 * d) * p.aggression;
+        ratio *= d >= avgFuture ? 1.08 : 0.88;                 // pay up only above par
+        ratio *= 0.75 + 0.35 * scarcity;                       // guard a shrinking fleet
+        if (roundsLeft(ctx) <= 4 && ctx.remainingCapacity > 8) ratio += 0.07;
+        return finalizeBid(ratio, ctx.order, ctx);
+      }
+    },
+    {
+      id: "sprinter", name: "Small-Order Sprinter", emoji: "🐆",
+      blurb: "Loves small orders: bids fiercely for capacity 1–2 jobs that barely dent the fleet, and mostly ignores bulky low-density ones.",
+      versions: {
+        v1: { aggression: 1.00, threshold: 3.6 },
+        v2: { aggression: 1.08, threshold: 3.3 }
+      },
+      bid(ctx, p) {
+        const d = density(ctx.order);
+        if (d < p.threshold && roundsLeft(ctx) > 5) return 0;
+        let ratio = (0.07 + 0.045 * d) * p.aggression;
+        if (ctx.order.capacity <= 2) ratio += 0.10;
+        if (ctx.order.capacity >= 4) ratio -= 0.10;
+        if (ctx.remainingCapacity <= 8 && ctx.order.capacity >= 3) ratio *= 0.7;
+        return finalizeBid(ratio, ctx.order, ctx);
+      }
+    }
+  ];
+
+  const botById = id => BOT_DEFS.find(b => b.id === id) || null;
+
+  function decideBid(botId, version, ctx) {
+    const def = botById(botId);
+    if (!def) throw new Error("Unknown bot: " + botId);
+    const params = def.versions[version];
+    if (!params) throw new Error("Unknown version " + version + " for bot " + botId);
+    const bid = def.bid(ctx, params);
+    if (!Number.isInteger(bid) || bid < 0 || bid >= ctx.order.payout) {
+      throw new Error("Bot " + botId + " returned illegal bid " + bid);
+    }
+    return bid;
+  }
+
+  /* ---------- match simulation ---------- */
+
+  function emptyStats() {
+    return { net: 0, gross: 0, spent: 0, ordersWon: 0, capacityUsed: 0, bidsPlaced: 0 };
+  }
+
+  function simulateMatch(opts) {
+    const seed = String(opts.seed);
+    const botA = { id: opts.botAId, version: opts.botAVersion || "v2" };
+    const botB = { id: opts.botBId, version: opts.botBVersion || "v2" };
+    if (!botById(botA.id)) throw new Error("Unknown bot A: " + botA.id);
+    if (!botById(botB.id)) throw new Error("Unknown bot B: " + botB.id);
+
+    const orders = generateOrders(seed);
+    const tieRng = makeRng("botarena/tiebreak/" + seed);
+    const stats = { A: emptyStats(), B: emptyStats() };
+    const remaining = { A: FLEET_CAPACITY, B: FLEET_CAPACITY };
+    const rounds = [];
+
+    for (let i = 0; i < orders.length; i++) {
+      const order = orders[i];
+      const baseCtx = {
+        order, roundIndex: i, totalRounds: orders.length,
+        history: rounds, futureOrders: orders.slice(i + 1),
+        fleetCapacity: FLEET_CAPACITY
+      };
+      // Sealed bids: both computed from the same pre-round state.
+      const bidA = decideBid(botA.id, botA.version, {
+        ...baseCtx, side: "A",
+        remainingCapacity: remaining.A, opponentRemainingCapacity: remaining.B,
+        score: stats.A.net, opponentScore: stats.B.net
+      });
+      const bidB = decideBid(botB.id, botB.version, {
+        ...baseCtx, side: "B",
+        remainingCapacity: remaining.B, opponentRemainingCapacity: remaining.A,
+        score: stats.B.net, opponentScore: stats.A.net
+      });
+
+      let winner = null, tieBreak = false;
+      const fitsA = bidA > 0 && order.capacity <= remaining.A;
+      const fitsB = bidB > 0 && order.capacity <= remaining.B;
+      if (fitsA && fitsB) {
+        if (bidA > bidB) winner = "A";
+        else if (bidB > bidA) winner = "B";
+        else { tieBreak = true; winner = tieRng() < 0.5 ? "A" : "B"; }
+      } else if (fitsA) winner = "A";
+      else if (fitsB) winner = "B";
+      else if (bidA > 0 || bidB > 0) { /* bids placed but fleet full: unassigned */ }
+
+      if (bidA > 0) stats.A.bidsPlaced++;
+      if (bidB > 0) stats.B.bidsPlaced++;
+      if (winner) {
+        const winBid = winner === "A" ? bidA : bidB;
+        stats[winner].net += order.payout - winBid;
+        stats[winner].gross += order.payout;
+        stats[winner].spent += winBid;
+        stats[winner].ordersWon++;
+        stats[winner].capacityUsed += order.capacity;
+        remaining[winner] -= order.capacity;
+      }
+
+      rounds.push({
+        round: i + 1, orderId: order.id, capacity: order.capacity,
+        payout: order.payout, zone: order.zone,
+        bidA, bidB, winner, tieBreak,
+        scoreA: stats.A.net, scoreB: stats.B.net,
+        remainingA: remaining.A, remainingB: remaining.B
+      });
+    }
+
+    const final = {
+      scoreA: stats.A.net, scoreB: stats.B.net,
+      winner: stats.A.net > stats.B.net ? "A" : stats.B.net > stats.A.net ? "B" : "draw",
+      statsA: stats.A, statsB: stats.B
+    };
+
+    const log = {
+      schema: "botarena-log-v1",
+      seed, botA, botB,
+      fleetCapacity: FLEET_CAPACITY,
+      orders, rounds, final,
+      orderBookHash: orderBookHash(seed, orders),
+      hash: ""
+    };
+    log.hash = logHash(log);
+    return log;
+  }
+
+  // Fingerprint of seed + full log (excluding the hash field itself).
+  function logHash(log) {
+    const { hash, ...rest } = log;
+    return fingerprint("botarena/log/" + String(log.seed) + "/" + canonical(rest));
+  }
+
+  // Verify an imported log: schema, ranges, hash, and full re-simulation.
+  function verifyLog(log) {
+    const errors = [];
+    if (!log || typeof log !== "object") return { ok: false, errors: ["Log is not an object."] };
+    if (log.schema !== "botarena-log-v1") errors.push("Unknown schema: " + log.schema);
+    if (typeof log.seed !== "string" || !log.seed) errors.push("Missing seed.");
+    if (!Array.isArray(log.orders) || log.orders.length !== TOTAL_ORDERS)
+      errors.push("Orders must be exactly " + TOTAL_ORDERS + ".");
+    else for (const o of log.orders) {
+      if (!(o.capacity >= 1 && o.capacity <= 5)) errors.push("Order " + o.id + " capacity out of 1-5.");
+      if (!(o.payout >= 8 && o.payout <= 28)) errors.push("Order " + o.id + " payout out of 8-28.");
+    }
+    if (!Array.isArray(log.rounds) || log.rounds.length !== TOTAL_ORDERS)
+      errors.push("Rounds must be exactly " + TOTAL_ORDERS + ".");
+    if (errors.length) return { ok: false, errors };
+
+    if (logHash(log) !== log.hash) errors.push("Hash mismatch — log was altered after export.");
+    let resim = null;
+    try {
+      resim = simulateMatch({
+        seed: log.seed,
+        botAId: log.botA && log.botA.id, botAVersion: log.botA && log.botA.version,
+        botBId: log.botB && log.botB.id, botBVersion: log.botB && log.botB.version
+      });
+    } catch (e) { errors.push("Re-simulation failed: " + e.message); }
+    if (resim && canonical(resim.rounds) !== canonical(log.rounds))
+      errors.push("Rounds do not match re-simulation from the seed.");
+    if (resim && canonical(resim.orders) !== canonical(log.orders))
+      errors.push("Orders do not match the seed's order book.");
+    return { ok: errors.length === 0, errors, resimulated: resim };
+  }
+
+  /* ---------- round-robin leaderboard ---------- */
+
+  function runRoundRobin(opts) {
+    const baseSeed = String(opts.baseSeed);
+    const version = opts.version || "v2";
+    const seedsPerPair = clamp(opts.seedsPerPair || 4, 1, 50);
+    const table = {};
+    for (const def of BOT_DEFS) {
+      table[def.id] = { id: def.id, name: def.name, emoji: def.emoji, version,
+        played: 0, won: 0, drawn: 0, lost: 0, points: 0,
+        netScored: 0, netDiff: 0, ordersWon: 0 };
+    }
+    const matches = [];
+    for (let i = 0; i < BOT_DEFS.length; i++) {
+      for (let j = i + 1; j < BOT_DEFS.length; j++) {
+        for (let s = 0; s < seedsPerPair; s++) {
+          const seed = baseSeed + "/rr/" + s;
+          const swap = s % 2 === 1;                       // alternate sides
+          const aId = swap ? BOT_DEFS[j].id : BOT_DEFS[i].id;
+          const bId = swap ? BOT_DEFS[i].id : BOT_DEFS[j].id;
+          const log = simulateMatch({ seed, botAId: aId, botAVersion: version,
+                                      botBId: bId, botBVersion: version });
+          matches.push({ seed, botA: aId, botB: bId,
+                         scoreA: log.final.scoreA, scoreB: log.final.scoreB, hash: log.hash });
+          const rowA = table[aId], rowB = table[bId];
+          rowA.played++; rowB.played++;
+          rowA.netScored += log.final.scoreA; rowB.netScored += log.final.scoreB;
+          rowA.netDiff += log.final.scoreA - log.final.scoreB;
+          rowB.netDiff += log.final.scoreB - log.final.scoreA;
+          rowA.ordersWon += log.final.statsA.ordersWon;
+          rowB.ordersWon += log.final.statsB.ordersWon;
+          if (log.final.winner === "A") { rowA.won++; rowB.lost++; rowA.points += 3; }
+          else if (log.final.winner === "B") { rowB.won++; rowA.lost++; rowB.points += 3; }
+          else { rowA.drawn++; rowB.drawn++; rowA.points++; rowB.points++; }
+        }
+      }
+    }
+    const rows = Object.values(table).sort((x, y) =>
+      y.points - x.points || y.netDiff - x.netDiff || y.netScored - x.netScored ||
+      x.id.localeCompare(y.id));
+    return { baseSeed, version, seedsPerPair, rows, matches,
+             hash: fingerprint("botarena/roundrobin/" + canonical({ baseSeed, version, seedsPerPair, matches })) };
+  }
+
+  /* ---------- version comparison (same seed) ---------- */
+
+  function compareVersions(opts) {
+    const seed = String(opts.seed);
+    const botId = opts.botId;
+    const refId = opts.opponentId;
+    const refVersion = opts.opponentVersion || "v2";
+    const headToHead = simulateMatch({ seed, botAId: botId, botAVersion: "v1",
+                                       botBId: botId, botBVersion: "v2" });
+    const v1VsRef = simulateMatch({ seed, botAId: botId, botAVersion: "v1",
+                                    botBId: refId, botBVersion: refVersion });
+    const v2VsRef = simulateMatch({ seed, botAId: botId, botAVersion: "v2",
+                                    botBId: refId, botBVersion: refVersion });
+    const sameOrders =
+      headToHead.orderBookHash === v1VsRef.orderBookHash &&
+      v1VsRef.orderBookHash === v2VsRef.orderBookHash;
+    return {
+      seed, botId, opponentId: refId, opponentVersion: refVersion,
+      orderBookHash: headToHead.orderBookHash, sameOrders,
+      headToHead, v1VsRef, v2VsRef,
+      deltaVsRef: v2VsRef.final.scoreA - v1VsRef.final.scoreA
+    };
+  }
+
+  return {
+    TOTAL_ORDERS, FLEET_CAPACITY, BOT_DEFS, botById,
+    hashString, fingerprint, makeRng, canonical,
+    generateOrders, orderBookHash, decideBid,
+    simulateMatch, logHash, verifyLog, runRoundRobin, compareVersions
+  };
+})();
+/* === CORE END === */
+
+if (typeof module !== "undefined" && module.exports) module.exports = BotArenaCore;
+
+/* =====================================================================
+   UI layer (browser only)
+   ===================================================================== */
+if (typeof document !== "undefined") {
+  const C = BotArenaCore;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  let currentLog = null;   // log being displayed / replayed
+  let replayStep = 30;     // rounds revealed (0..30)
+  let playTimer = null;
+
+  /* ---------- populate bot selectors ---------- */
+  function fillBotSelect(sel, selectedId) {
+    sel.innerHTML = C.BOT_DEFS.map(b =>
+      `<option value="${b.id}"${b.id === selectedId ? " selected" : ""}>${b.emoji} ${esc(b.name)}</option>`
+    ).join("");
+  }
+  fillBotSelect($("botA"), "adaptive");
+  fillBotSelect($("botB"), "greedy");
+  fillBotSelect($("labBot"), "greedy");
+  fillBotSelect($("labRef"), "balanced");
+
+  function botLabel(id, version) {
+    const b = C.botById(id);
+    return `${b.emoji} ${b.name} ${version}`;
+  }
+  function refreshDescriptions() {
+    $("descA").textContent = C.botById($("botA").value).blurb;
+    $("descB").textContent = C.botById($("botB").value).blurb;
+  }
+  $("botA").addEventListener("change", refreshDescriptions);
+  $("botB").addEventListener("change", refreshDescriptions);
+  refreshDescriptions();
+
+  /* ---------- rendering ---------- */
+  function stateAtStep(log, step) {
+    // Recompute visible score/capacity after `step` rounds from the log itself.
+    if (step === 0) return { scoreA: 0, scoreB: 0, remA: log.fleetCapacity, remB: log.fleetCapacity,
+                             wonA: 0, wonB: 0, usedA: 0, usedB: 0 };
+    const r = log.rounds[step - 1];
+    let wonA = 0, wonB = 0;
+    for (let i = 0; i < step; i++) {
+      if (log.rounds[i].winner === "A") wonA++;
+      if (log.rounds[i].winner === "B") wonB++;
+    }
+    return { scoreA: r.scoreA, scoreB: r.scoreB, remA: r.remainingA, remB: r.remainingB,
+             wonA, wonB, usedA: log.fleetCapacity - r.remainingA,
+             usedB: log.fleetCapacity - r.remainingB };
+  }
+
+  function render() {
+    const log = currentLog;
+    if (!log) return;
+    const st = stateAtStep(log, replayStep);
+    $("nameA").textContent = botLabel(log.botA.id, log.botA.version);
+    $("nameB").textContent = botLabel(log.botB.id, log.botB.version);
+    $("ptsA").textContent = st.scoreA;
+    $("ptsB").textContent = st.scoreB;
+    $("metaA").innerHTML = `net points · ${st.wonA} orders · fleet ${st.usedA}/${log.fleetCapacity} used`;
+    $("metaB").innerHTML = `net points · ${st.wonB} orders · fleet ${st.usedB}/${log.fleetCapacity} used`;
+    $("capA").style.width = (100 * st.usedA / log.fleetCapacity) + "%";
+    $("capB").style.width = (100 * st.usedB / log.fleetCapacity) + "%";
+
+    const final = log.final;
+    const verdict = final.winner === "draw"
+      ? `Draw ${final.scoreA}–${final.scoreB}`
+      : `${botLabel(final.winner === "A" ? log.botA.id : log.botB.id,
+                    final.winner === "A" ? log.botA.version : log.botB.version)} wins ${final.scoreA}–${final.scoreB}`;
+    $("hashLine").innerHTML =
+      `<b>${esc(verdict)}</b> (final) · seed <b>${esc(log.seed)}</b><br>` +
+      `order-book hash <b>${log.orderBookHash}</b> · seed+log hash <b>${log.hash}</b>`;
+
+    // Order board
+    $("board").innerHTML = log.orders.map((o, i) => {
+      const r = log.rounds[i];
+      let cls = "order", win = "";
+      if (i < replayStep) {
+        if (r.winner === "A") { cls += " won-a"; win = "▲ A · bid " + r.bidA; }
+        else if (r.winner === "B") { cls += " won-b"; win = "▲ B · bid " + r.bidB; }
+        else { cls += " unassigned"; win = "— unassigned"; }
+      } else cls += " pending";
+      if (i === replayStep - 1) cls += " current";
+      const pips = "●".repeat(o.capacity) + "○".repeat(5 - o.capacity);
+      return `<div class="${cls}" title="Order #${o.id} · ${esc(o.zone)} · capacity ${o.capacity} · pays ${o.payout}">
+        <div class="oid">#${o.id} · ${esc(o.zone).toUpperCase()}</div>
+        <div class="pay">${o.payout}<small> pts</small></div>
+        <div class="cap"><span class="pips">${pips}</span> cap ${o.capacity}</div>
+        <div class="winner">${win}</div></div>`;
+    }).join("");
+
+    // Replay controls + round detail
+    $("rSlider").value = replayStep;
+    $("stepLabel").textContent = `round ${replayStep} / 30`;
+    if (replayStep === 0) {
+      $("roundDetail").innerHTML =
+        `<span class="big">Before round 1.</span><br>30 orders on the board, both fleets empty ` +
+        `(${log.fleetCapacity} capacity each), scores 0–0. Press <b>Next ▶</b> or <b>▶ Play</b> ` +
+        `to reveal the sealed bids one round at a time.`;
+    } else {
+      const r = log.rounds[replayStep - 1];
+      const aName = botLabel(log.botA.id, log.botA.version);
+      const bName = botLabel(log.botB.id, log.botB.version);
+      let outcome;
+      if (r.winner === "A") outcome = `<span class="bid-a">${esc(aName)}</span> wins it, pays ${r.bidA}, profits <b>${r.payout - r.bidA}</b>.`;
+      else if (r.winner === "B") outcome = `<span class="bid-b">${esc(bName)}</span> wins it, pays ${r.bidB}, profits <b>${r.payout - r.bidB}</b>.`;
+      else outcome = `Nobody takes it — ${(r.bidA || r.bidB) ? "the bidding bot's fleet couldn't fit it" : "both bots passed"}.`;
+      $("roundDetail").innerHTML =
+        `<span class="big">Round ${r.round}: order #${r.orderId}</span> · ${esc(r.zone)} · ` +
+        `capacity ${r.capacity} · pays <b>${r.payout} pts</b><br>` +
+        `Sealed bids revealed — <span class="bid-a">A bids ${r.bidA || "pass"}</span> vs ` +
+        `<span class="bid-b">B bids ${r.bidB || "pass"}</span>` +
+        `${r.tieBreak ? " · <b>tie!</b> deterministic seed coin decides" : ""}<br>${outcome}<br>` +
+        `Score now <b>${r.scoreA}–${r.scoreB}</b> · fleet left A ${r.remainingA} / B ${r.remainingB}.`;
+    }
+
+    // Round log table
+    $("logBody").innerHTML = log.rounds.map((r, i) => `
+      <tr data-step="${i + 1}" class="${i + 1 === replayStep ? "active" : ""}">
+        <td>${r.round}</td>
+        <td>#${r.orderId} · ${r.payout}pts · cap${r.capacity}</td>
+        <td>${r.bidA || "—"}</td><td>${r.bidB || "—"}</td>
+        <td>${r.winner ? r.winner + (r.tieBreak ? " (tie)" : "") : "—"}</td>
+        <td>${r.scoreA}–${r.scoreB}</td>
+      </tr>`).join("");
+    for (const tr of $("logBody").querySelectorAll("tr")) {
+      tr.addEventListener("click", () => setStep(Number(tr.dataset.step)));
+    }
+
+    const v = C.verifyLog(log);
+    $("verifyLine").innerHTML = v.ok
+      ? `<span class="pill ok">✓ verified</span> re-simulating from seed <b>${esc(log.seed)}</b> reproduces every bid; hash matches.`
+      : `<span class="pill warn">✗ unverified</span> ${esc(v.errors.join(" "))}`;
+  }
+
+  function setStep(n) {
+    replayStep = Math.max(0, Math.min(30, n));
+    render();
+  }
+  function stopPlay() {
+    if (playTimer) { clearInterval(playTimer); playTimer = null; $("rPlay").textContent = "▶ Play"; }
+  }
+  $("rStart").addEventListener("click", () => { stopPlay(); setStep(0); });
+  $("rEnd").addEventListener("click", () => { stopPlay(); setStep(30); });
+  $("rPrev").addEventListener("click", () => { stopPlay(); setStep(replayStep - 1); });
+  $("rNext").addEventListener("click", () => { stopPlay(); setStep(replayStep + 1); });
+  $("rSlider").addEventListener("input", e => { stopPlay(); setStep(Number(e.target.value)); });
+  $("rPlay").addEventListener("click", () => {
+    if (playTimer) { stopPlay(); return; }
+    if (replayStep >= 30) setStep(0);
+    $("rPlay").textContent = "⏸ Pause";
+    playTimer = setInterval(() => {
+      if (replayStep >= 30) { stopPlay(); return; }
+      setStep(replayStep + 1);
+      if (replayStep >= 30) stopPlay();
+    }, 650);
+  });
+
+  /* ---------- match actions ---------- */
+  function runCurrentMatch() {
+    stopPlay();
+    currentLog = C.simulateMatch({
+      seed: $("seed").value.trim() || "botarena-001",
+      botAId: $("botA").value, botAVersion: $("verA").value,
+      botBId: $("botB").value, botBVersion: $("verB").value
+    });
+    replayStep = 30;
+    render();
+  }
+  $("runMatch").addEventListener("click", runCurrentMatch);
+  $("swap").addEventListener("click", () => {
+    const a = $("botA").value, va = $("verA").value;
+    $("botA").value = $("botB").value; $("verA").value = $("verB").value;
+    $("botB").value = a; $("verB").value = va;
+    refreshDescriptions(); runCurrentMatch();
+  });
+  $("newSeed").addEventListener("click", () => {
+    // Deterministic "next seed": hash the current one (no Math.random anywhere).
+    const cur = $("seed").value.trim() || "botarena-001";
+    $("seed").value = "seed-" + C.fingerprint("next/" + cur).slice(0, 8);
+    runCurrentMatch();
+  });
+  $("seed").addEventListener("keydown", e => { if (e.key === "Enter") runCurrentMatch(); });
+
+  /* ---------- leaderboard ---------- */
+  $("runRR").addEventListener("click", () => {
+    const rr = C.runRoundRobin({
+      baseSeed: $("rrSeed").value.trim() || "botarena-001",
+      version: $("rrVersion").value,
+      seedsPerPair: Number($("rrSeeds").value)
+    });
+    $("rrBody").innerHTML = rr.rows.map((r, i) => `
+      <tr class="${i === 0 ? "rank1" : ""}">
+        <td>${i + 1}. ${r.emoji} ${esc(r.name)} <span style="color:var(--faint)">${r.version}</span></td>
+        <td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td>
+        <td><b>${r.points}</b></td><td>${r.netScored}</td>
+        <td class="${r.netDiff >= 0 ? "pos" : "neg"}">${r.netDiff >= 0 ? "+" : ""}${r.netDiff}</td>
+        <td>${r.ordersWon}</td><td>${(r.netScored / r.played).toFixed(1)}</td>
+      </tr>`).join("");
+    $("rrHash").innerHTML =
+      `${rr.matches.length} matches · base seed <b>${esc(rr.baseSeed)}</b> · ` +
+      `round-robin hash <b>${rr.hash}</b> (re-run to confirm it's identical)`;
+  });
+
+  /* ---------- version lab ---------- */
+  function labRow(label, log) {
+    const f = log.final;
+    const res = f.winner === "draw" ? "draw" : f.winner + " wins";
+    return `<tr><td>${esc(label)}</td><td>${res}</td><td>${f.scoreA}</td><td>${f.scoreB}</td>
+      <td>${f.statsA.ordersWon}–${f.statsB.ordersWon}</td>
+      <td class="mono" style="font-size:12px">${log.hash}</td></tr>`;
+  }
+  $("runLab").addEventListener("click", () => {
+    const cmp = C.compareVersions({
+      seed: $("labSeed").value.trim() || "botarena-001",
+      botId: $("labBot").value, opponentId: $("labRef").value, opponentVersion: "v2"
+    });
+    const bot = C.botById(cmp.botId), ref = C.botById(cmp.opponentId);
+    $("labBody").innerHTML =
+      labRow(`${bot.emoji} ${bot.name} v1 vs ${bot.name} v2 (head-to-head)`, cmp.headToHead) +
+      labRow(`${bot.emoji} ${bot.name} v1 vs ${ref.emoji} ${ref.name} v2 (reference)`, cmp.v1VsRef) +
+      labRow(`${bot.emoji} ${bot.name} v2 vs ${ref.emoji} ${ref.name} v2 (reference)`, cmp.v2VsRef);
+    const d = cmp.deltaVsRef;
+    $("labVerdict").innerHTML =
+      `seed <b>${esc(cmp.seed)}</b> · shared order-book hash <b>${cmp.orderBookHash}</b> · ` +
+      (cmp.sameOrders
+        ? `<span class="pill ok">✓ identical 30 orders in all three matches</span>`
+        : `<span class="pill warn">✗ order books differ</span>`) +
+      `<br>Against the same reference on the same orders, v2 scored ` +
+      `<b>${d >= 0 ? "+" : ""}${d}</b> net points vs v1 ` +
+      `(${cmp.v1VsRef.final.scoreA} → ${cmp.v2VsRef.final.scoreA}). ` +
+      `One seed is a sample, not a verdict — try a few seeds, or check the leaderboard with all-v1 vs all-v2.`;
+  });
+
+  /* ---------- export / import ---------- */
+  function showIoMsg(text, ok) {
+    const el = $("ioMsg");
+    el.textContent = text;
+    el.className = "msg show " + (ok ? "ok" : "err");
+  }
+  $("exportBtn").addEventListener("click", () => {
+    if (!currentLog) { showIoMsg("Run a match first.", false); return; }
+    $("ioText").value = JSON.stringify(currentLog, null, 2);
+    showIoMsg(`Exported seed "${currentLog.seed}" · hash ${currentLog.hash}. ` +
+              `Import it anywhere to replay the identical match.`, true);
+  });
+  $("downloadBtn").addEventListener("click", () => {
+    if (!currentLog) { showIoMsg("Run a match first.", false); return; }
+    const blob = new Blob([JSON.stringify(currentLog, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `botarena-${currentLog.seed}-${currentLog.hash.slice(0, 8)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $("copyBtn").addEventListener("click", async () => {
+    if (!$("ioText").value) $("exportBtn").click();
+    try { await navigator.clipboard.writeText($("ioText").value); showIoMsg("Copied to clipboard.", true); }
+    catch { $("ioText").select(); showIoMsg("Clipboard unavailable — text selected, copy manually.", false); }
+  });
+  function importFromText(text) {
+    let log;
+    try { log = JSON.parse(text); }
+    catch (e) { showIoMsg("Import failed: not valid JSON (" + e.message + ").", false); return; }
+    const v = C.verifyLog(log);
+    if (!v.ok) { showIoMsg("Import rejected: " + v.errors.join(" "), false); return; }
+    stopPlay();
+    currentLog = log;
+    $("seed").value = log.seed;
+    $("botA").value = log.botA.id; $("verA").value = log.botA.version;
+    $("botB").value = log.botB.id; $("verB").value = log.botB.version;
+    refreshDescriptions();
+    replayStep = 0;
+    render();
+    showIoMsg(`Imported & verified: seed "${log.seed}", hash ${log.hash}. ` +
+              `Replay is rewound to round 0 — press ▶ Play.`, true);
+    $("match-card").scrollIntoView({ behavior: "smooth" });
+  }
+  $("importBtn").addEventListener("click", () => importFromText($("ioText").value));
+  $("importFileBtn").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    $("ioText").value = text;
+    importFromText(text);
+    e.target.value = "";
+  });
+
+  /* ---------- first paint: a real match, ready to replay ---------- */
+  runCurrentMatch();
+}
+</script>
+</body>
+</html>
